@@ -1,10 +1,10 @@
 name: nodetls release
 
-# Builds cffi_dist (upstream's shared library plus the completion queue in
-# async.go) for every platform node-tls-client downloads, smoke-tests it on
-# native runners and publishes a release with the libraries, licence notices
-# and checksums. Asset names match upstream's xgo names, so node-tls-client
-# needs no second table.
+# Builds cffi_dist (upstream's shared library with our completion queue,
+# async.go and notify.go) for every platform node-tls-client downloads,
+# smoke-tests it on native runners and publishes a release with the libraries,
+# licence notices and checksums. Asset names match upstream's xgo names, so
+# node-tls-client needs no second table.
 #
 # - push of a tag v<tls-client version>-nodetls.<n>: build, test, release.
 # - called by nodetls-sync.yml with the tag it just pushed: the same (a tag
@@ -68,6 +68,14 @@ jobs:
           go install github.com/google/go-licenses/v2@v2.0.1
           mkdir -p dist
           .github/nodetls/notices.sh dist/THIRD_PARTY_NOTICES.txt
+
+      # cffi_dist builds tls-client from this checkout (`replace => ..`), but
+      # xgo mounts only cffi_dist into its container. Vendoring copies the code
+      # in, and xgo uses a vendor folder when there is one. After the notices,
+      # which read the licences from the modules themselves.
+      - name: Vendor dependencies
+        working-directory: cffi_dist
+        run: go mod vendor
 
       - uses: crazy-max/ghaction-xgo@de82f877ff4552f03b66c146f608233849e9c3dc # v4.0.0
         with:
@@ -154,9 +162,9 @@ jobs:
           sha256sum -- * > SHA256SUMS
           upstream="${TAG%%-nodetls.*}"
           cat > "$RUNNER_TEMP/notes.md" <<NOTES
-          tls-client [$upstream](https://github.com/bogdanfinn/tls-client/releases/tag/$upstream), built for [node-tls-client](https://github.com/Sahil1337/node-tls-client).
+          tls-client [$upstream](https://github.com/bogdanfinn/tls-client/releases/tag/$upstream), built for [node-tls-client](https://github.com/Sahil1337/node-tls-client). [Everything in this build since $upstream](https://github.com/bogdanfinn/tls-client/compare/$upstream...${GITHUB_REPOSITORY_OWNER}:tls-client:$TAG).
 
-          The only addition to upstream's code is [\`cffi_dist/async.go\`](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/cffi_dist/async.go): \`requestAsync\` / \`waitNext\`, a completion queue that lets a host run many requests without holding one thread per request. The \`request\` export and everything else are unchanged.
+          What we change in upstream's code is the completion queue, which lets a host run many requests without holding one thread per request: [\`async.go\`](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/cffi_dist/async.go) (\`requestAsync\` / \`waitNext\`) and [\`notify.go\`](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/cffi_dist/notify.go) (\`setNotify\`). The \`request\` export and everything else are upstream's.
 
           Built by [this workflow](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) from \`$TAG\`. Checksums: \`SHA256SUMS\`. Licences: \`THIRD_PARTY_NOTICES.txt\`.
           NOTES

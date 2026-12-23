@@ -63,8 +63,9 @@ jobs:
           # Merge, never rebase: master keeps upstream's history plus ours.
           git merge --no-edit "$UPSTREAM"
 
-          # Upstream bumps cffi_dist's tls-client requirement after tagging,
-          # so the tagged commit still builds the previous version.
+          # The library is built from this checkout (`replace => ..`), but the
+          # release checks its tag against this version, and upstream bumps it
+          # only after tagging.
           cd cffi_dist
           GOFLAGS=-mod=mod go get "github.com/bogdanfinn/tls-client@$UPSTREAM"
           go mod tidy
